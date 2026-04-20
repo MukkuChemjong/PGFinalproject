@@ -1,0 +1,274 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Spam Detection API",
+    "description": "ML-powered spam classifier with SHAP explanations and data validation.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["System"],
+        "summary": "Health Check",
+        "description": "Quick health check.",
+        "operationId": "health_check_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {"status": "healthy", "model": "spam-classifier-v1"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/data": {
+      "get": {
+        "tags": ["Data"],
+        "summary": "Get Sample Data",
+        "description": "Return labelled sample data for display in the UI.",
+        "operationId": "get_sample_data_data_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total_samples": {"type": "integer"},
+                    "columns": {"type": "array", "items": {"type": "string"}},
+                    "data": {"type": "array", "items": {"type": "object"}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/predict": {
+      "post": {
+        "tags": ["Prediction"],
+        "summary": "Predict",
+        "description": "Classify email text as spam or ham.\nReturns label, confidence, spam probability, and the threshold used.",
+        "operationId": "predict_predict_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/EmailInput"},
+              "example": {
+                "text": "Congratulations! You've won a FREE iPhone. Click here NOW!!!",
+                "threshold": 0.5
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/PredictionResponse"},
+                "example": {
+                  "label": "Spam",
+                  "confidence": 0.9341,
+                  "spam_probability": 0.9341,
+                  "threshold_used": 0.5
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error — empty input or text > 5000 chars",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/HTTPValidationError"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/explain": {
+      "post": {
+        "tags": ["Explainability"],
+        "summary": "Explain",
+        "description": "Return approximate SHAP feature contributions for a prediction.\nUses TF-IDF weight × logistic-regression coefficient as a proxy.",
+        "operationId": "explain_explain_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/EmailInput"},
+              "example": {
+                "text": "URGENT: Your bank account has been compromised.",
+                "threshold": 0.5
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "spam_probability": {"type": "number"},
+                    "base_value": {"type": "number"},
+                    "top_features": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "feature": {"type": "string"},
+                          "tfidf_value": {"type": "number"},
+                          "coefficient": {"type": "number"},
+                          "shap_approx": {"type": "number"}
+                        }
+                      }
+                    },
+                    "note": {"type": "string"}
+                  }
+                }
+              }
+            }
+          },
+          "422": {"description": "Validation Error"}
+        }
+      }
+    },
+    "/validate": {
+      "post": {
+        "tags": ["Validation"],
+        "summary": "Validate",
+        "description": "Run Great-Expectations-style data validation on the input.\nReturns a structured validation report.",
+        "operationId": "validate_validate_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ValidationInput"},
+              "example": {
+                "text": "Hi, please review the attached report.",
+                "sender_email": "boss@company.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {"type": "boolean"},
+                    "statistics": {
+                      "type": "object",
+                      "properties": {
+                        "evaluated_expectations": {"type": "integer"},
+                        "successful_expectations": {"type": "integer"},
+                        "unsuccessful_expectations": {"type": "integer"}
+                      }
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "expectation": {"type": "string"},
+                          "passed": {"type": "boolean"},
+                          "observed_value": {"type": "string"},
+                          "expected": {"type": "string"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "EmailInput": {
+        "type": "object",
+        "title": "EmailInput",
+        "required": ["text"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Email body content to classify (max 5000 characters)."
+          },
+          "threshold": {
+            "type": "number",
+            "title": "Threshold",
+            "description": "Decision threshold for spam classification (0.0–1.0).",
+            "default": 0.5
+          }
+        }
+      },
+      "ValidationInput": {
+        "type": "object",
+        "title": "ValidationInput",
+        "required": ["text"],
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Email body to validate."
+          },
+          "sender_email": {
+            "type": "string",
+            "title": "Sender Email",
+            "description": "Optional sender email address for format validation.",
+            "default": ""
+          }
+        }
+      },
+      "PredictionResponse": {
+        "type": "object",
+        "title": "PredictionResponse",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Classification result: 'Spam' or 'Ham (Not Spam)'."
+          },
+          "confidence": {
+            "type": "number",
+            "description": "Confidence in the chosen label (0.0–1.0)."
+          },
+          "spam_probability": {
+            "type": "number",
+            "description": "Raw probability of the email being spam."
+          },
+          "threshold_used": {
+            "type": "number",
+            "description": "The threshold applied to make the decision."
+          }
+        }
+      },
+      "HTTPValidationError": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string",
+            "description": "Human-readable error description."
+          }
+        }
+      }
+    }
+  }
+}

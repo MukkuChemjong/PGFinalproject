@@ -1,0 +1,11 @@
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/spam-email-493817/spam-fastapi'
+      - '-f'
+      - 'Dockerfile.api'
+      - '.'
+images:
+  - 'gcr.io/spam-email-493817/spam-fastapi'
