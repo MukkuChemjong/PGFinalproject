@@ -1,4 +1,3 @@
-# 📧 Spam Detection App — COSC-12001 Final Project
 
 A full-stack ML web application with FastAPI backend and Streamlit frontend,
 featuring SHAP explanations, Great Expectations data validation, and an
